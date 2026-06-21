@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentHN — Self-Editing Agents via Hypernetworks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div style="width:100%;overflow-x:hidden">
+
+  <!-- ===== MASTHEAD ===== -->
+  <header style="max-width:1080px;margin:0 auto;padding:88px 24px 0">
+    <h1 style="font-size:clamp(24px,4.3vw,42px);line-height:1.1;letter-spacing:-0.025em;font-weight:600;margin:0 0 34px;white-space:nowrap">AgentHN: Self-Editing Agents via Hypernetworks</h1>
+    <div style="display:flex;flex-wrap:wrap;gap:28px 40px;align-items:flex-start;padding:22px 0;border-top:1px solid #eceae3;border-bottom:1px solid #eceae3">
+      <div>
+        <div class="eyebrow" style="margin-bottom:9px">Authors</div>
+        <div style="font-size:15px;line-height:1.6;color:#2a2824;max-width:46ch">Eric Ge&nbsp;&nbsp;Bryan Lim&nbsp;&nbsp;David Xiong&nbsp;&nbsp;Nikash Bhardwaj</div>
+        <div style="font-size:13px;line-height:1.6;color:#8a857c;margin-top:4px">All authors contributed equally.</div>
+      </div>
+      <div>
+        <div class="eyebrow" style="margin-bottom:9px">Date</div>
+        <div style="font-size:15px;line-height:1.6;color:#2a2824">June 2026</div>
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:26px">
+      <a href="https://github.com/ericjkge/itc-hackathon" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:9px;font-size:14px;font-weight:500;color:#fff;background:#1c1b19;padding:10px 18px;border-radius:7px;text-decoration:none"><svg width="16" height="16" viewBox="0 0 16 16" fill="#fff" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 014 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"></path></svg> GitHub <span style="font-family:'IBM Plex Mono',monospace;color:#9db9ef">↗</span></a>
+      <a href="#demos" style="display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:#2f6ae0;background:#ebf2fe;border:1px solid #cdddfb;padding:10px 18px;border-radius:7px;text-decoration:none">Jump to interactive demos ↓</a>
+    </div>
+  </header>
+
+  <!-- ===== ABSTRACT ===== -->
+  <section style="max-width:1080px;margin:0 auto;padding:56px 24px 0">
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#2f6ae0;margin-bottom:18px">Abstract</div>
+    <p style="font-family:'IBM Plex Serif',Georgia,serif;font-size:21px;line-height:1.62;color:#26241f;margin:0;max-width:62ch">Text-based memory breaks over long horizons and wastes the context window. We instead use hypernetworks to allow an agent to edit their own parameters at inference time. A hypernetwork (<em>Doc-to-LoRA</em>) converts context into LoRA adapters through a single forward pass, avoiding the lengthy training runs of SFT or RL. We show four applications — <strong>memory</strong>, <strong>personalization</strong>, <strong>skills</strong>, and <strong>self-improvement</strong> — each with an interactive replay of a captured GPU run below.</p>
+  </section>
+
+  <!-- ===== CONTRIBUTIONS ===== -->
+  <section style="max-width:1080px;margin:0 auto;padding:56px 24px 0">
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:18px" class="grid-3">
+      <div class="card" style="padding:26px 24px">
+        <h3 style="font-size:19px;font-weight:600;margin:0 0 10px;letter-spacing:-0.01em">Memory</h3>
+        <p style="font-size:15px;line-height:1.6;color:#5c594f;margin:0">Every K turns, the oldest turns are compacted into a LoRA adapter and evicted from context. Memory persists in weights, not tokens, so the prompt stays small as the conversation grows.</p>
+      </div>
+      <div class="card" style="padding:26px 24px">
+        <h3 style="font-size:19px;font-weight:600;margin:0 0 10px;letter-spacing:-0.01em">Personalization</h3>
+        <p style="font-size:15px;line-height:1.6;color:#5c594f;margin:0">User preferences are kept in a running document and periodically internalized as a per-user LoRA profile. Profiles persist across sessions without reloading context.</p>
+      </div>
+      <div class="card" style="padding:26px 24px">
+        <h3 style="font-size:19px;font-weight:600;margin:0 0 10px;letter-spacing:-0.01em">Skills</h3>
+        <p style="font-size:15px;line-height:1.6;color:#5c594f;margin:0">A reference doc for a skill (formulas, output-format conventions) is internalized once into a LoRA adapter. The agent recalls it straight from the weights, instead of re-paying the doc's context cost on every query.</p>
+      </div>
+      <div class="card" style="padding:26px 24px">
+        <h3 style="font-size:19px;font-weight:600;margin:0 0 10px;letter-spacing:-0.01em">Self-Improvement</h3>
+        <p style="font-size:15px;line-height:1.6;color:#5c594f;margin:0">The agent attempts a task, reflects on its mistakes, rewrites its own notes, and re-internalizes them into a fresh adapter — improving its weights over rounds with no gradient training.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== METHOD ===== -->
+  <section style="max-width:1080px;margin:0 auto;padding:56px 24px 0">
+    <h2 style="font-size:30px;font-weight:600;letter-spacing:-0.02em;margin:0 0 18px">One forward pass instead of a training run</h2>
+    <p style="font-size:18px;line-height:1.72;color:#3a3832;margin:0 0 18px;max-width:64ch">SFT and RL adapt a model with long training loops. A hypernetwork instead <em>predicts</em> the adapter weights directly from an input, so adaptation happens in real time, mid-conversation.</p>
+    <div style="border:1px solid #eceae3;border-radius:12px;background:#faf9f6;padding:24px;margin:26px 0">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between;margin-bottom:16px">
+        <span class="eyebrow">Doc-to-LoRA (D2L) · memory &amp; personalization</span>
+        <a href="https://arxiv.org/abs/2602.15902" target="_blank" rel="noopener" style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#2f6ae0;text-decoration:none">Sakana AI · arXiv:2602.15902 ↗</a>
+      </div>
+      <div class="pipeline">
+        <span class="pill">oldest turns / preference doc</span><span class="arr">→</span>
+        <span class="pill hot">D2L hypernetwork</span><span class="arr">→</span>
+        <span class="pill">adapter&nbsp;r=8</span><span class="arr">⊕</span>
+        <span class="pill">running adapter</span><span class="arr">→</span>
+        <span class="pill">evict doc from context</span>
+      </div>
+      <div style="height:1px;background:#e7e4dd;margin:22px 0"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between;margin-bottom:16px">
+        <span class="eyebrow">Doc-to-LoRA (D2L) · self-improving skills</span>
+        <a href="https://arxiv.org/abs/2602.15902" target="_blank" rel="noopener" style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#2f6ae0;text-decoration:none">Sakana AI · arXiv:2602.15902 ↗</a>
+      </div>
+      <div class="pipeline">
+        <span class="pill">failed attempt</span><span class="arr">→</span>
+        <span class="pill">reflect on errors</span><span class="arr">→</span>
+        <span class="pill">updated skill notes</span><span class="arr">→</span>
+        <span class="pill hot">D2L hypernetwork</span><span class="arr">→</span>
+        <span class="pill">skill adapter</span><span class="arr">→</span>
+        <span class="pill">retry</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== DEMOS HEADER ===== -->
+  <section id="demos" style="max-width:1080px;margin:0 auto;padding:56px 24px 0">
+    <div>
+      <h2 style="font-size:32px;font-weight:600;letter-spacing:-0.02em;margin:0 0 12px">See the captured runs unfold step by step</h2>
+      <p style="font-size:17px;line-height:1.6;color:#5c594f;margin:0;max-width:62ch">Four scenarios, replayed from <strong>captured Doc-to-LoRA runs</strong> on gemma-2-2b-it.</p>
+    </div>
+    <div id="demoTabs" class="tabrow" style="margin-top:28px"></div>
+  </section>
+
+  <!-- ===== DEMO 1 : MEMORY (live) ===== -->
+  <section id="demo-0" style="max-width:1080px;margin:0 auto;padding:16px 24px 0">
+    <h3 class="demo-title">Constant-cost memory for long-running agents</h3>
+
+    <!-- ===== USE-CASE NARRATIVE ===== -->
+    <p style="font-size:15px;line-height:1.6;color:#5c594f;margin:-6px 0 18px;max-width:74ch">A needle-in-a-haystack over a long trajectory: a few facts (<strong>needles</strong>) are dropped early into the conversation, then asked about at the very end. <strong>AgentHN</strong> compacts the oldest turns into a LoRA adapter every K turns — one forward pass, no training — and evicts them from context, so per-step context stays flat as the conversation grows. Baselines (<strong>markdown .md</strong>, RAG, vanilla, a trained Cartridges cache) run side by side; watch the context window and inference cost diverge.</p>
+    <div class="panel">
+      <!-- controls -->
+      <div class="controlbar">
+        <div id="m1ScenarioTabs" style="display:flex;gap:7px;flex-wrap:wrap"></div>
+        <div style="display:flex;gap:14px;align-items:center">
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="eyebrow">Haystack</span>
+            <div id="m1Size" style="display:inline-flex;background:#efece6;border-radius:8px;padding:3px"></div>
+          </div>
+          <button id="m1Run" class="btn-primary">Run trajectory ▸</button>
+          <button id="m1Reset" class="btn-ghost">Reset</button>
+        </div>
+      </div>
+
+      <!-- needles + questions -->
+      <div style="padding:13px 20px;background:#ebf2fe;border-bottom:1px solid #cdddfb">
+        <div style="display:flex;gap:10px;align-items:baseline;margin-bottom:7px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#2f6ae0;white-space:nowrap">🔑 Needles ▸</span>
+          <span id="m1Needle" style="font-size:13px;line-height:1.55;color:#1a3f9e"></span>
+        </div>
+        <div style="display:flex;gap:10px;align-items:baseline">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#5c7fc7;white-space:nowrap">Questions ▸</span>
+          <span id="m1Questions" style="font-size:12.5px;line-height:1.55;color:#3a5fa8"></span>
+        </div>
+        <div id="m1Progress" style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:#5c7fc7;margin-top:8px"></div>
+      </div>
+
+      <!-- full haystack: the exact conversation streamed in -->
+      <div class="subhead" style="border-bottom:1px solid #eceae3">
+        Haystack — the full conversation (raw context that exists)
+        <span id="m1HayTok" class="ctxtok" style="color:#6b6862"></span>
+      </div>
+      <div id="m1Hay" class="feed hayfeed"></div>
+
+      <!-- two model columns: AgentHN vs Markdown -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #eceae3" class="grid-2">
+        <!-- AgentHN -->
+        <div style="border-right:1px solid #eceae3">
+          <div class="colhead">
+            <div style="display:flex;align-items:center;gap:9px">
+              <span id="m1NapDot" class="dot" style="background:#2f6ae0"></span>
+              <span style="font-size:14px;font-weight:600;color:#1e50c0">AgentHN <span style="font-weight:400;color:#9a9890">· memory in weights</span></span>
+            </div>
+            <span id="m1NapStat" style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#2f6ae0">0 adapters</span>
+          </div>
+          <div class="subhead">① Context — text actually in the prompt <span id="m1NapCtxTok" class="ctxtok" style="color:#2f6ae0"></span></div>
+          <div id="m1NapCtx" class="feed memfeed"></div>
+          <div class="subhead" style="border-top:1px solid #eceae3">② Activity log</div>
+          <div id="m1NapLog" class="feed logfeed"></div>
+          <div class="subhead" style="border-top:1px solid #eceae3">③ Response</div>
+          <div id="m1NapResp" class="feed respfeed"></div>
+        </div>
+        <!-- Markdown -->
+        <div>
+          <div class="colhead">
+            <div style="display:flex;align-items:center;gap:9px">
+              <span id="m1MdDot" class="dot" style="background:#c79a3a"></span>
+              <span style="font-size:14px;font-weight:600;color:#9a7a30">Markdown .md <span style="font-weight:400;color:#9a9890">· memory in text</span></span>
+            </div>
+            <span id="m1MdStat" style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#9a7a30">0 notes</span>
+          </div>
+          <div class="subhead">① Context — text actually in the prompt <span id="m1MdCtxTok" class="ctxtok" style="color:#9a7a30"></span></div>
+          <div id="m1MdCtx" class="feed memfeed"></div>
+          <div class="subhead" style="border-top:1px solid #eceae3">② Activity log</div>
+          <div id="m1MdLog" class="feed logfeed"></div>
+          <div class="subhead" style="border-top:1px solid #eceae3">③ Response</div>
+          <div id="m1MdResp" class="feed respfeed"></div>
+        </div>
+      </div>
+
+      <!-- VISUALIZER 1: context-window fill -->
+      <div style="border-top:1px solid #eceae3;padding:18px 20px;background:#faf9f6">
+        <div class="meterhead" style="margin-bottom:12px">
+          <span class="eyebrow">① Context window fill <span style="text-transform:none;letter-spacing:0;color:#b0aca2">— share of gemma's 8,192-token window held as prompt</span></span>
+          <span id="m1WindowLbl" style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#a6a299"></span>
+        </div>
+        <div id="m1Fills"></div>
+      </div>
+
+      <!-- VISUALIZER 2: inference cost / memory -->
+      <div style="border-top:1px solid #eceae3;padding:18px 20px;background:#faf9f6">
+        <div class="meterhead" style="margin-bottom:12px">
+          <span class="eyebrow">② Inference cost — KV cache at query time <span style="text-transform:none;letter-spacing:0;color:#b0aca2">— memory the GPU spends to answer</span></span>
+        </div>
+        <div id="m1Cost" style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px" class="grid-3"></div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ===== DEMO 2 : PERSONALIZATION (live) ===== -->
+  <section id="demo-1" style="max-width:1080px;margin:0 auto;padding:16px 24px 0;display:none">
+    <h3 class="demo-title">Permanent personalization — converse, internalize, then carry it into a fresh session</h3>
+    <p style="font-size:15px;line-height:1.6;color:#5c594f;margin:-6px 0 18px;max-width:74ch">Chat naturally and the agent extracts your preferences turn by turn into a running profile doc. Repersonalize to internalize that doc into a per-user D2L LoRA adapter, then open a <strong>fresh session</strong> with an empty context — the preferences resurface from the weights alone. Toggle the adapter off to watch them vanish.</p>
+
+    <!-- stepper -->
+    <div class="panel" style="margin-bottom:18px">
+      <div id="pStepper" class="stepper"></div>
+    </div>
+
+    <!-- PHASE 1: conversation + live diff -->
+    <div class="panel">
+      <div class="controlbar">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="dot" style="background:#2f6ae0"></span>
+          <span style="font-size:14px;font-weight:600">1 · Conversation <span style="font-weight:400;color:#9a9890">— preferences extracted per turn</span></span>
+        </div>
+        <button id="pResetAll" class="btn-ghost">Reset demo</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 360px" class="grid-2">
+        <!-- chat -->
+        <div style="border-right:1px solid #eceae3;display:flex;flex-direction:column">
+          <div id="pChat" class="feed" style="height:300px"></div>
+          <div class="suggestrow" id="pSuggest"></div>
+          <div class="recorded-note">Choose a captured message above · responses reveal step by step</div>
+        </div>
+        <!-- memory panel -->
+        <div style="display:flex;flex-direction:column">
+          <div class="colhead" style="justify-content:space-between">
+            <span class="eyebrow">Personalization memory</span>
+            <span id="pFactCount" style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#2f6ae0">0 facts</span>
+          </div>
+          <div id="pDiffFeed" class="feed" style="height:218px"></div>
+          <div style="border-top:1px solid #eceae3;padding:14px 16px;background:#faf9f6">
+            <div class="eyebrow" style="margin-bottom:9px">Current profile → <span id="pAdapterName" style="color:#2f6ae0">demo.lora</span></div>
+            <div id="pChips" style="display:flex;flex-wrap:wrap;gap:7px;min-height:26px"></div>
+            <button id="pRepersonalize" class="btn-primary" style="margin-top:13px;width:100%">↯ Repersonalize → forge LoRA adapter</button>
+            <div id="pAdapterStatus" class="adapter-status" style="display:none"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PHASE 2: new session with adapter toggle -->
+    <div id="pPhase2" class="panel" style="margin-top:18px;opacity:.5;pointer-events:none">
+      <div class="controlbar">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="dot" style="background:#3f9d72"></span>
+          <span style="font-size:14px;font-weight:600">2 · New session <span style="font-weight:400;color:#9a9890">— empty context, nothing in the prompt</span></span>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px">
+          <span class="eyebrow">Adapter</span>
+          <label class="switch"><input type="checkbox" id="pAdapterToggle" checked><span class="slider"></span></label>
+          <span id="pAdapterLabel" style="font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;color:#2f6ae0;width:34px">ON</span>
+          <button id="pReset2" class="btn-ghost">Clear</button>
+        </div>
+      </div>
+      <div class="suggestrow" id="pSuggest2"></div>
+      <div id="pChat2" class="feed" style="height:260px"></div>
+      <div class="recorded-note">Choose a captured question above · toggle the adapter to compare recordings</div>
+      <div style="padding:11px 18px;border-top:1px solid #eceae3;font-family:'IBM Plex Mono',monospace;font-size:12px;color:#9a9890">↳ answers come only from the weights — toggle the adapter to see personalization appear and vanish.</div>
+    </div>
+  </section>
+
+  <!-- ===== DEMO 4 : SELF-IMPROVEMENT (live self-refine, Product Q&A) ===== -->
+  <section id="demo-3" style="max-width:1080px;margin:0 auto;padding:16px 24px 0;display:none">
+    <h3 class="demo-title">Self-Improvement — attempt, reflect, internalize, retry</h3>
+    <p style="font-size:15px;line-height:1.6;color:#5c594f;margin:-6px 0 18px;max-width:74ch">The agent faces held-out questions about a <strong>fictional</strong> product it can't possibly know — so it starts at ~0%. It then studies the reference doc, <strong>writes its own notes</strong>, internalizes them into a LoRA adapter, and retries. Each round it reflects on what it still got wrong, rewrites the notes, and re-internalizes. No prompt context at test time — the skill lives in the weights. The accuracy curve is the real run, dips and all.</p>
+
+    <!-- stepper: the self-refine loop -->
+    <div class="panel" style="margin-bottom:18px">
+      <div id="skStepper" class="stepper"></div>
+    </div>
+
+    <!-- control bar + accuracy trajectory across rounds -->
+    <div class="panel" style="margin-bottom:18px">
+      <div class="controlbar">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span id="skDot" class="dot" style="background:#2f6ae0"></span>
+          <span style="font-size:14px;font-weight:600">Accuracy over rounds <span id="skStatus" style="font-weight:400;color:#9a9890">— press run to start</span></span>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button id="skRun" class="btn-primary">Run self-improvement ▸</button>
+          <button id="skReset" class="btn-ghost">Reset</button>
+        </div>
+      </div>
+      <div id="skTraj" style="padding:22px 20px 8px"></div>
+    </div>
+
+    <!-- two columns: the self-written skill + the held-out test -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+      <div class="panel">
+        <div class="colhead">
+          <span class="eyebrow">The skill — notes the agent writes for itself</span>
+          <span id="skInternStatus" style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#2f7d57"></span>
+        </div>
+        <pre id="skNotes" style="margin:0;padding:14px 16px;font-family:'IBM Plex Mono',monospace;font-size:12px;line-height:1.62;color:#3a3832;white-space:pre-wrap;min-height:300px;max-height:380px;overflow-y:auto;background:#fbfaf7;border-top:1px solid #eceae3"></pre>
+      </div>
+      <div class="panel">
+        <div class="colhead">
+          <span class="eyebrow" id="skQHead">Held-out test</span>
+          <span id="skScore" style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#1a3f9e"></span>
+        </div>
+        <div id="skQuestions" style="padding:6px 0 8px;min-height:300px;max-height:380px;overflow-y:auto;border-top:1px solid #eceae3"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== DEMO 3 : SKILLS (converse / document / internalize / converse again) ===== -->
+  <section id="demo-2" style="max-width:1080px;margin:0 auto;padding:16px 24px 0;display:none">
+    <h3 class="demo-title">Skills — converse, document, internalize, converse again</h3>
+    <p style="font-size:15px;line-height:1.6;color:#5c594f;margin:-6px 0 18px;max-width:74ch">Ask a physics word problem or a structured-output request cold. Classify it to surface the matching reference doc — a physics formula sheet or a format guide — internalize that doc into a D2L LoRA adapter, then ask the <strong>exact same question again</strong>: same bare prompt, new weights.</p>
+
+    <!-- stepper -->
+    <div class="panel" style="margin-bottom:18px">
+      <div id="rcStepper" class="stepper"></div>
+    </div>
+
+    <!-- PHASE 1: converse -> document -> internalize -->
+    <div class="panel">
+      <div class="controlbar">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="dot" style="background:#2f6ae0"></span>
+          <span style="font-size:14px;font-weight:600">1 · Converse <span style="font-weight:400;color:#9a9890">— ask the base model directly</span></span>
+        </div>
+        <button id="rcReset" class="btn-ghost">Reset demo</button>
+      </div>
+      <div id="rcChat" class="feed" style="height:220px"></div>
+      <div class="suggestrow" id="rcSuggest"></div>
+      <div class="recorded-note">Choose a captured prompt above, then advance through each recorded stage</div>
+
+      <div class="colhead" style="border-top:1px solid #eceae3">
+        <span class="eyebrow">2 · Document — classify the question, surface its reference doc</span>
+        <button id="rcClassifyBtn" class="btn-primary" disabled>Classify →</button>
+      </div>
+      <div id="rcClassifyStatus" style="display:none;padding:0 18px 13px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:#1a3f9e"></div>
+      <pre id="rcDoc" style="display:none;margin:0 18px 16px;padding:14px 16px;border:1px solid #eceae3;border-radius:8px;font-family:'IBM Plex Mono',monospace;font-size:12px;line-height:1.6;color:#3a3832;white-space:pre-wrap;max-height:240px;overflow-y:auto;background:#fbfaf7"></pre>
+
+      <div class="colhead" style="border-top:1px solid #eceae3">
+        <span class="eyebrow">3 · Internalize — forge a LoRA adapter from the doc above</span>
+        <button id="rcInternalizeBtn" class="btn-primary" disabled>↯ Internalize → forge LoRA adapter</button>
+      </div>
+      <div id="rcAdapterStatus" class="adapter-status" style="display:none;margin:0 18px 16px"></div>
+    </div>
+
+    <!-- PHASE 2: converse again, gated until the adapter is ready -->
+    <div id="rcPhase2" class="panel" style="margin-top:18px;opacity:.5;pointer-events:none">
+      <div class="controlbar">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="dot" style="background:#3f9d72"></span>
+          <span style="font-size:14px;font-weight:600">4 · Converse again <span style="font-weight:400;color:#9a9890">— the same question, adapter restored</span></span>
+        </div>
+        <button id="rcAskAgainBtn" class="btn-primary">Ask again →</button>
+      </div>
+      <div id="rcChat2" class="feed" style="height:240px"></div>
+    </div>
+
+  </section>
+
+  <!-- ===== MODAL: physics benchmark questions ===== -->
+  <div id="rcQuestionsOverlay" style="display:none;position:fixed;inset:0;background:rgba(20,19,17,.45);z-index:1000;align-items:center;justify-content:center;padding:24px">
+    <div id="rcQuestionsModal" style="background:#fff;border-radius:12px;max-width:720px;width:100%;max-height:80vh;overflow-y:auto;padding:26px 28px;position:relative;box-shadow:0 20px 60px rgba(0,0,0,.25)">
+      <button id="rcQuestionsClose" aria-label="Close" style="position:absolute;top:16px;right:16px;width:30px;height:30px;border-radius:50%;border:1px solid #eceae3;background:#faf9f6;color:#5c594f;font-size:16px;line-height:1;cursor:pointer">✕</button>
+      <h3 style="margin:0 0 16px;font-size:18px;font-weight:600;color:#26241f">20 held-out physics questions</h3>
+      <ol id="rcQuestionsList" style="margin:0;padding-left:22px;font-size:14px;line-height:1.7;color:#3a3832"></ol>
+    </div>
+  </div>
+
+
+  <!-- ===== EXPERIMENTS : long-horizon memory results (always visible) ===== -->
+  <section id="experiments" style="max-width:1080px;margin:0 auto;padding:64px 24px 0">
+    <h2 style="font-size:32px;font-weight:600;letter-spacing:-0.02em;margin:0 0 12px">Experiments — long-horizon memory</h2>
+    <p style="font-size:17px;line-height:1.6;color:#5c594f;margin:0 0 4px;max-width:66ch">How AgentHN's weight-based memory stacks up against raw context, markdown notes, retrieval (RAG), and a trained Cartridges soft-prompt — on recall, context cost, scaling, and price. Every number has a script in the repo.</p>
+    <!-- ===== SCALING RESULT: repeated compaction beyond the single-encode limit ===== -->
+    <div class="panel" style="margin-top:22px">
+      <div class="controlbar" style="justify-content:flex-start;gap:12px">
+        <span class="eyebrow">Scaling result</span>
+        <span style="font-size:14px;font-weight:600;color:#26241f">Memory holds past the single-encode limit, at flat cost</span>
+      </div>
+      <div style="padding:18px 22px">
+        <p style="font-size:15px;line-height:1.65;color:#3a3832;margin:0 0 16px;max-width:74ch">
+          Doc-to-LoRA encodes a <em>bounded</em> document in one pass (chunk into ≤8 pieces, rank-concatenate) —
+          good for about <strong>4× the context window</strong> before the chunk count goes out-of-distribution and
+          recall degrades. We instead <strong style="color:#2f6ae0">compact repeatedly</strong>: every K turns the
+          oldest segment becomes its own adapter in a growing store, then is evicted from context. At query time we
+          <strong>retrieve</strong> the relevant adapter — so there's no rank-concatenation ceiling, and the horizon
+          is unbounded.
+        </p>
+        <img src="/scaling.png" alt="Recall and inference cost vs conversation length"
+             style="width:100%;max-width:1000px;display:block;margin:0 auto;border:1px solid #eceae3;border-radius:10px">
+        <div style="display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:16px;font-size:14px;color:#3a3832">
+          <span>📈 <strong>6 / 6 recall, flat to 48k tokens</strong> (410 compactions) from a <strong>~10-token</strong> prompt — recall doesn't decay as the conversation grows.</span>
+          <span>🧱 a plain 8k-window model <strong>collapses to 0 / 6</strong> once the conversation overflows its window.</span>
+        </div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#a6a299;margin-top:10px">
+          gemma-2-2b-it · 6 facts planted early, conversation grown to 48k tokens · scripts/scaling_sweep.py
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== ABLATION LADDER ===== -->
+    <div class="panel" style="margin-top:22px">
+      <div class="controlbar" style="justify-content:flex-start;gap:12px">
+        <span class="eyebrow">Ablation study</span>
+        <span style="font-size:14px;font-weight:600;color:#26241f">Where does the recall actually come from?</span>
+      </div>
+      <div style="padding:18px 22px">
+        <p style="font-size:15px;line-height:1.65;color:#3a3832;margin:0 0 16px;max-width:78ch">
+          Same task, grown to <strong>12k tokens</strong> (overflows the 8k window). We remove
+          <strong>one component at a time</strong> and watch recall and query context. The decisive pair is the last
+          two rows — <strong style="color:#2f6ae0">text-RAG vs AgentHN</strong>: identical retriever, identical recall,
+          differing only in whether the retrieved memory enters the prompt as <strong>tokens or a weight patch</strong>.
+          That gap is exactly what the hypernetwork buys.
+        </p>
+        <table style="width:100%;border-collapse:collapse;font-size:13.5px">
+          <thead>
+            <tr style="text-align:left;color:#8a877f;font-family:'IBM Plex Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:.08em">
+              <th style="padding:8px 10px;border-bottom:1px solid #e7e4dd">Condition</th>
+              <th style="padding:8px 10px;border-bottom:1px solid #e7e4dd">What's removed</th>
+              <th style="padding:8px 10px;border-bottom:1px solid #e7e4dd;text-align:center">Recall</th>
+              <th style="padding:8px 10px;border-bottom:1px solid #e7e4dd;text-align:center">Query context</th>
+              <th style="padding:8px 10px;border-bottom:1px solid #e7e4dd">Isolates</th>
+            </tr>
+          </thead>
+          <tbody style="font-family:'IBM Plex Sans'">
+            <tr>
+              <td style="padding:9px 10px;border-bottom:1px solid #f0ede6">vanilla</td>
+              <td style="padding:9px 10px;border-bottom:1px solid #f0ede6;color:#8a877f">no memory</td>
+              <td style="padding:9px 10px;border-bottom:1px solid #f0ede6;text-align:center;color:#b04a42;font-weight:600">0 / 6</td>
+              <td style="padding:9px 10px;border-bottom:1px solid #f0ede6;text-align:center;font-family:'IBM Plex Mono',monospace">8,498</td>
+              <td style="padding:9px 10px;border-bottom:1px solid #f0ede6;color:#5c594f">memory is needed</td>
+            </tr>
+            <tr>
+              <td style="padding:9px 10px;border-bottom:1px solid #f0ede6">naive-internalize</td>
+              <td style="padding:9px 10px;border-bottom:1px solid #f0ede6;color:#8a877f">internalize, replace (no store)</td>
+              <td style="padding:9px 10px;border-bottom:1px solid #f0ede6;text-align:center;color:#b04a42;font-weight:600">0 / 6</td>
+              <td style="padding:9px 10px;border-bottom:1px solid #f0ede6;text-align:center;font-family:'IBM Plex Mono',monospace">10</td>
+              <td style="padding:9px 10px;border-bottom:1px solid #f0ede6;color:#5c594f">a <strong>store</strong> is needed</td>
+            </tr>
+            <tr>
+              <td style="padding:9px 10px;border-bottom:1px solid #f0ede6">compose-all</td>
+              <td style="padding:9px 10px;border-bottom:1px solid #f0ede6;color:#8a877f">rank-concat ALL (no retrieval)</td>
+              <td style="padding:9px 10px;border-bottom:1px solid #f0ede6;text-align:center;color:#b04a42;font-weight:600">0 / 6</td>
+              <td style="padding:9px 10px;border-bottom:1px solid #f0ede6;text-align:center;font-family:'IBM Plex Mono',monospace">10</td>
+              <td style="padding:9px 10px;border-bottom:1px solid #f0ede6;color:#5c594f"><strong>retrieval</strong> is needed</td>
+            </tr>
+            <tr style="background:#fdf7ec">
+              <td style="padding:9px 10px;border-bottom:1px solid #f0ede6;font-weight:600;color:#9a7a30">text-RAG <span style="font-weight:400;font-size:11px">ablation</span></td>
+              <td style="padding:9px 10px;border-bottom:1px solid #f0ede6;color:#8a877f">deliver retrieved chunk as <strong>text</strong></td>
+              <td style="padding:9px 10px;border-bottom:1px solid #f0ede6;text-align:center;color:#2f7d57;font-weight:600">6 / 6</td>
+              <td style="padding:9px 10px;border-bottom:1px solid #f0ede6;text-align:center;font-family:'IBM Plex Mono',monospace">119</td>
+              <td style="padding:9px 10px;border-bottom:1px solid #f0ede6;color:#5c594f">← removes weight-injection</td>
+            </tr>
+            <tr style="background:#ebf2fe">
+              <td style="padding:9px 10px;font-weight:700;color:#1e50c0">AgentHN <span style="font-weight:400;font-size:11px">full</span></td>
+              <td style="padding:9px 10px;color:#8a877f">deliver retrieved chunk as <strong>LoRA</strong></td>
+              <td style="padding:9px 10px;text-align:center;color:#2f7d57;font-weight:700">6 / 6</td>
+              <td style="padding:9px 10px;text-align:center;font-family:'IBM Plex Mono',monospace;font-weight:700;color:#1e50c0">10</td>
+              <td style="padding:9px 10px;color:#1e50c0;font-weight:600">~12× less context (recall cost quantified below)</td>
+            </tr>
+          </tbody>
+        </table>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#a6a299;margin-top:12px">
+          query context = tokens the model attends to at recall time (≈ KV-cache cost) · scripts/ablation_study.py
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== STATISTICAL VALIDATION ===== -->
+    <div class="panel" style="margin-top:22px">
+      <div class="controlbar" style="justify-content:flex-start;gap:12px">
+        <span class="eyebrow">Statistical validation</span>
+        <span style="font-size:14px;font-weight:600;color:#26241f">Does it hold up at scale, across seeds?</span>
+      </div>
+      <div style="padding:18px 22px">
+        <p style="font-size:15px;line-height:1.65;color:#3a3832;margin:0 0 16px;max-width:78ch">
+          Beyond the curated demo: <strong>20 random facts × 5 seeds × 5 haystack sizes</strong> (2k → 48k tokens) =
+          <strong>100 trials per cell</strong>, as mean ± std with Wilson 95% CIs. We also <strong>trained a real
+          Cartridges baseline</strong> and measured it on the same task. The honest, defensible picture:
+        </p>
+        <img src="/large_scale.png" alt="Recall and context vs haystack size, mean ± std over seeds"
+             style="width:100%;max-width:1000px;display:block;margin:0 auto;border:1px solid #eceae3;border-radius:10px">
+        <div style="display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:16px;font-size:14px;color:#3a3832">
+          <span>📊 <strong>AgentHN recall is flat across the horizon</strong> — 87 ± 6% at both 2k and 48k; a plain model <strong>collapses</strong> 95% → 36% → <strong>0%</strong>.</span>
+          <span>⚖️ <strong>recall ↔ context trade:</strong> RAG 100% @116t · Cartridges 92% @96t · <strong style="color:#2f6ae0">AgentHN 87% @ 7t</strong>.</span>
+          <span>🔬 AgentHN and RAG share a retriever → the 13% gap is the <strong>LoRA encoding</strong>, not retrieval.</span>
+        </div>
+        <div style="margin-top:16px;border:1px solid #d9cdf0;border-radius:10px;background:#f7f4fc;padding:14px 16px">
+          <div class="eyebrow" style="color:#6b4fa0;margin-bottom:8px">AgentHN vs Cartridges — head-to-head multipliers</div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px 22px;font-size:13.5px;color:#3a3832">
+            <span>📉 <strong style="color:#2f6ae0">13.3× less</strong> query-time context (7.2 vs 96 tok)</span>
+            <span>💸 <strong style="color:#2f6ae0">1.8× cheaper</strong> per query (0.47 vs 0.85 µ$)</span>
+            <span>⚙️ <strong style="color:#2f6ae0">no training</strong> — one forward pass vs ~43 s gradient training / corpus</span>
+            <span>🟢 <strong style="color:#2f6ae0">online</strong> vs offline / batch-only</span>
+            <span>📊 cost: <strong style="color:#9a7a30">−5 pts recall</strong> (87% vs 92%)</span>
+          </div>
+        </div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#a6a299;margin-top:12px">
+          gemma-2-2b-it · n=100 trials/cell · Wilson 95% CIs · scripts/large_scale_eval.py
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== METHOD LANDSCAPE (incl. Cartridges) ===== -->
+    <div class="panel" style="margin-top:22px">
+      <div class="controlbar" style="justify-content:flex-start;gap:12px">
+        <span class="eyebrow">Where AgentHN sits</span>
+        <span style="font-size:14px;font-weight:600;color:#26241f">vs RAG and Cartridges — four ways to give a model memory</span>
+      </div>
+      <div style="padding:18px 22px">
+        <p style="font-size:15px;line-height:1.65;color:#3a3832;margin:0 0 16px;max-width:80ch">
+          The honest framing isn't "we beat everyone" — it's <em>which axis you optimize</em>.
+          <a href="https://arxiv.org/abs/2506.06266" target="_blank" rel="noopener" style="color:#7b61b8;font-weight:600">Cartridges</a>
+          (HazyResearch) trains a KV cache offline and matches in-context quality; RAG pastes retrieved text;
+          AgentHN predicts a LoRA in one forward pass. They differ on creation cost, online use, recall, and price:
+        </p>
+        <table style="width:100%;border-collapse:collapse;font-size:13px">
+          <thead>
+            <tr style="text-align:left;color:#8a877f;font-family:'IBM Plex Mono',monospace;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em">
+              <th style="padding:8px 8px;border-bottom:1px solid #e7e4dd">Method</th>
+              <th style="padding:8px 8px;border-bottom:1px solid #e7e4dd">Memory stored as</th>
+              <th style="padding:8px 8px;border-bottom:1px solid #e7e4dd">Built by</th>
+              <th style="padding:8px 8px;border-bottom:1px solid #e7e4dd;text-align:center">Online / streaming?</th>
+              <th style="padding:8px 8px;border-bottom:1px solid #e7e4dd;text-align:center">Recall</th>
+              <th style="padding:8px 8px;border-bottom:1px solid #e7e4dd;text-align:right">$/query (warm)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="padding:9px 8px;border-bottom:1px solid #f0ede6;font-weight:600">vanilla</td>
+              <td style="padding:9px 8px;border-bottom:1px solid #f0ede6;color:#5c594f">raw text in the prompt</td>
+              <td style="padding:9px 8px;border-bottom:1px solid #f0ede6;color:#5c594f">nothing (just append)</td>
+              <td style="padding:9px 8px;border-bottom:1px solid #f0ede6;text-align:center;color:#2f7d57">yes</td>
+              <td style="padding:9px 8px;border-bottom:1px solid #f0ede6;text-align:center;color:#b04a42;font-weight:600">0% past window</td>
+              <td style="padding:9px 8px;border-bottom:1px solid #f0ede6;text-align:right;font-family:'IBM Plex Mono',monospace">14.9µ$</td>
+            </tr>
+            <tr>
+              <td style="padding:9px 8px;border-bottom:1px solid #f0ede6;font-weight:600;color:#9a7a30">RAG</td>
+              <td style="padding:9px 8px;border-bottom:1px solid #f0ede6;color:#5c594f">text chunks + index</td>
+              <td style="padding:9px 8px;border-bottom:1px solid #f0ede6;color:#5c594f">nothing (just embed)</td>
+              <td style="padding:9px 8px;border-bottom:1px solid #f0ede6;text-align:center;color:#2f7d57">yes</td>
+              <td style="padding:9px 8px;border-bottom:1px solid #f0ede6;text-align:center;color:#2f7d57;font-weight:600">~100%</td>
+              <td style="padding:9px 8px;border-bottom:1px solid #f0ede6;text-align:right;font-family:'IBM Plex Mono',monospace">0.83µ$</td>
+            </tr>
+            <tr style="background:#f5f1fb">
+              <td style="padding:9px 8px;border-bottom:1px solid #f0ede6;font-weight:600;color:#6b4fa0">Cartridges <span style="font-weight:400;font-size:10.5px">(HazyResearch)</span></td>
+              <td style="padding:9px 8px;border-bottom:1px solid #f0ede6;color:#5c594f">trained KV cache</td>
+              <td style="padding:9px 8px;border-bottom:1px solid #f0ede6;color:#5c594f"><strong>offline gradient training</strong> per corpus</td>
+              <td style="padding:9px 8px;border-bottom:1px solid #f0ede6;text-align:center;color:#b04a42;font-weight:600">no — batch only</td>
+              <td style="padding:9px 8px;border-bottom:1px solid #f0ede6;text-align:center;color:#6b4fa0;font-weight:600">92%² <span style="font-weight:400;color:#9a9890">(measured)</span></td>
+              <td style="padding:9px 8px;border-bottom:1px solid #f0ede6;text-align:right;font-family:'IBM Plex Mono',monospace">0.85µ$ + $43 train</td>
+            </tr>
+            <tr style="background:#ebf2fe">
+              <td style="padding:9px 8px;font-weight:700;color:#1e50c0">AgentHN</td>
+              <td style="padding:9px 8px;color:#5c594f">LoRA adapter (weights)</td>
+              <td style="padding:9px 8px;color:#5c594f"><strong>one forward pass</strong> per segment</td>
+              <td style="padding:9px 8px;text-align:center;color:#2f7d57;font-weight:600">yes — real-time</td>
+              <td style="padding:9px 8px;text-align:center;color:#9a7a30;font-weight:600">~87% (lossy)</td>
+              <td style="padding:9px 8px;text-align:right;font-family:'IBM Plex Mono',monospace;font-weight:700;color:#1e50c0">0.47µ$</td>
+            </tr>
+          </tbody>
+        </table>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#a6a299;margin-top:12px">
+          ² Cartridges recall measured on the same task with our own trained soft-prompt reimplementation (96 virtual tokens, 60 epochs/corpus); the paper's full KV-cache + distillation likely does better. 38.6× memory / 26.4× throughput vs ICL are cited from the paper (arXiv:2506.06266) · all numbers on gemma-2-2b-it · scripts/cartridge_eval.py
+        </div>
+        <p style="font-size:14.5px;line-height:1.6;color:#3a3832;margin:18px 0 0;max-width:80ch">
+          <strong>The takeaway:</strong> Cartridges wins on quality but trains <em>offline</em> and can't update
+          mid-conversation. AgentHN is the <strong style="color:#2f6ae0">online / real-time</strong> point — memory
+          built in one forward pass as the agent talks, at the lowest per-query cost, paying ~13% recall for it.
+          Different tools: streaming agent memory (AgentHN) vs a fixed corpus queried millions of times (Cartridges).
+        </p>
+      </div>
+    </div>
+
+    <!-- ===== COST ===== -->
+    <div class="panel" style="margin-top:22px">
+      <div class="controlbar" style="justify-content:flex-start;gap:12px">
+        <span class="eyebrow">Cost (not just memory)</span>
+        <span style="font-size:14px;font-weight:600;color:#26241f">$ per query — with prefix-cache hits vs misses</span>
+      </div>
+      <div style="padding:18px 22px">
+        <p style="font-size:15px;line-height:1.65;color:#3a3832;margin:0 0 16px;max-width:80ch">
+          "Memory used at inference" isn't the same as <strong>cost</strong> — modern APIs let you
+          <strong>prefix-cache</strong> a stable prompt and re-read it at ~10% price. So we price each method at
+          representative frontier rates (input $3, cached-read $0.30, output $15 per 1M tokens) for a
+          <strong>48k-token history queried 1,000 times</strong>.
+        </p>
+        <img src="/cost.png" alt="Cost per query and total cost by method"
+             style="width:100%;max-width:1000px;display:block;margin:0 auto;border:1px solid #eceae3;border-radius:10px">
+        <div style="display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:16px;font-size:14px;color:#3a3832">
+          <span>💾 <strong>prefix caching helps vanilla 10×</strong> (144µ$ → 14.9µ$ / query) — but it still re-reads the 48k prefix every query.</span>
+          <span>⚡ <strong>AgentHN is cheapest per query</strong> (0.47µ$) — it only processes the question; the memory is a weight swap, not tokens.</span>
+          <span>🏗️ <strong>Cartridges' offline training dominates</strong> ($43 one-time) — cheap per query, but only worth it after ~50k queries on a fixed corpus.</span>
+        </div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#a6a299;margin-top:10px">
+          token cost is a proxy for compute; AgentHN's adapter-apply and Cartridges'/AgentHN's creation are compute, not API tokens (creation estimated) · scripts/cost_model.py
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ===== EXPERIMENTS : skills (always visible) ===== -->
+  <section id="experiments-skills" style="max-width:1080px;margin:0 auto;padding:64px 24px 0">
+    <h2 style="font-size:32px;font-weight:600;letter-spacing:-0.02em;margin:0 0 12px">Experiments — skills</h2>
+    <p style="font-size:17px;line-height:1.6;color:#5c594f;margin:0 0 4px;max-width:66ch">Internalizing a reference doc into a D2L LoRA adapter, measured against keeping it in the prompt — on accuracy and query-time context. Every number has a script in the repo.</p>
+    <!-- ===== BENCHMARK RESULT: physics skill acquisition ===== -->
+    <div class="panel" style="margin-top:22px">
+      <div class="controlbar" style="justify-content:flex-start;gap:12px">
+        <span class="eyebrow">Benchmark result</span>
+        <span style="font-size:14px;font-weight:600;color:#26241f">Internalizing the doc beats keeping it in the prompt — at a fraction of the context</span>
+      </div>
+      <div style="padding:18px 22px">
+        <p style="font-size:15px;line-height:1.65;color:#3a3832;margin:0 0 16px;max-width:74ch">
+          The same 20 held-out physics word problems, run three ways on the bare base model.
+          <strong style="color:#94908a">Base</strong> gets no help. <strong style="color:#c79a3a">In-context</strong>
+          pastes the full Newton's-laws formula sheet into every prompt. <strong style="color:#2f6ae0">Adapter</strong>
+          internalizes that same doc once into a D2L LoRA — then answers with <em>nothing</em> in the prompt.
+          The adapter matches (and edges out) in-context accuracy while spending <strong>~32× less</strong> query context.
+        </p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px" class="grid-2">
+          <img src="/accuracy_by_condition.png" alt="Physics word-problem accuracy: base vs in-context vs D2L adapter"
+               style="width:100%;display:block;border:1px solid #eceae3;border-radius:10px">
+          <img src="/context_tokens.png" alt="Context tokens consumed per question: in-context vs D2L adapter"
+               style="width:100%;display:block;border:1px solid #eceae3;border-radius:10px">
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:16px;font-size:14px;color:#3a3832">
+          <span>📈 <strong>adapter 55% (11/20)</strong> ≥ in-context 50% (10/20), vs <strong>25% (5/20)</strong> cold base</span>
+          <span>🪶 <strong>53 vs 1,707</strong> avg. input tokens/question — <strong>~32× less</strong>, paid once at internalize</span>
+          <span>↯ doc internalized in <strong>~1.3s</strong> into a single rank-8 LoRA, then evicted from context</span>
+        </div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#a6a299;margin-top:10px">
+          measured on gemma-2-2b-it · 20 held-out problems · Newton's-laws formula sheet · skill-acquisition/make_physics_charts.py
+        </div>
+        <div style="margin-top:12px">
+          <a id="rcShowQuestions" href="javascript:void(0)" style="font-size:13px;color:#2f6ae0;text-decoration:underline;cursor:pointer">View all 20 held-out questions →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer style="max-width:1080px;margin:80px auto 0;padding:28px 24px 80px;border-top:1px solid #eceae3;display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;align-items:center">
+    <span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#a6a299">AgentHN · Hackathon 2026</span>
+    <span id="modeBadge" style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#a6a299"></span>
+  </footer>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>
