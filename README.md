@@ -1,4 +1,4 @@
-# itc-hackathon — AgentHN
+# AgentHN
 
 **AgentHN** (Agent + Hypernetwork): agents that write to their own **weights** at
 inference time, built on [Doc-to-LoRA](https://github.com/SakanaAI/doc-to-lora).
